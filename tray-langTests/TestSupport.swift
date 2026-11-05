@@ -53,6 +53,8 @@ final class FakeTextApp: SelectionDriver {
         case appliesLate(after: TimeInterval)
         /// The AX call times out on our side, yet the app performs the write.
         case timesOutButApplies
+        /// Telegram: the write is applied at once, but the call returns kAXErrorFailure (-25200).
+        case appliesButReportsFailure
     }
 
     var bundleID: String?
@@ -122,7 +124,7 @@ final class FakeTextApp: SelectionDriver {
     func accessibilityReplaceSelection(with newText: String) -> AXWriteResult {
         switch axBehavior {
         case .none:
-            return .failed
+            return .notDelivered
         case .liesAboutWrite:
             axWriteCount += 1
             return .done
@@ -134,6 +136,10 @@ final class FakeTextApp: SelectionDriver {
             axWriteCount += 1
             replaceSelection(with: newText)
             return .uncertain
+        case .appliesButReportsFailure:
+            axWriteCount += 1
+            replaceSelection(with: newText)
+            return AXWriteResult(.failure)
         case .staleSelection:
             staleSelectedText = selectedText
             fallthrough

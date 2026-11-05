@@ -70,7 +70,36 @@ struct TextReplacementTests {
         #expect(app.pasteCount == 0)
     }
 
-    // MARK: Slow apps (Telegram under load) — the reported double insert
+    // MARK: Telegram — the reported double insert
+
+    /// Measured in Telegram: AXSelectedText is replaced at once, yet the call returns -25200 (kAXErrorFailure).
+    /// Trusting the error code sent the text a second time through the clipboard on every conversion.
+    @Test func telegramWriteThatReportsFailureIsNotPastedAgain() {
+        let app = FakeTextApp(text: "ghbdtn", bundleID: "ru.keepcoder.Telegram", axBehavior: .appliesButReportsFailure)
+        _ = run(app)
+        #expect(app.text == "привет")
+        #expect(app.pasteCount == 0, "the text was already replaced; pasting again doubles it")
+    }
+
+    @Test func telegramMixedTextConvertsOnceBothWays() {
+        let app = FakeTextApp(text: "фыва ghjjk", bundleID: "ru.keepcoder.Telegram", axBehavior: .appliesButReportsFailure)
+        _ = run(app)
+        #expect(app.text == "asdf проол")
+        _ = run(app)
+        #expect(app.text == "фыва ghjjk")
+        #expect(app.pasteCount == 0)
+    }
+
+    /// A real refusal (attribute not supported) still falls back to the clipboard, once.
+    @Test func unsupportedWriteFallsBackToPasteOnce() {
+        let app = FakeTextApp(text: "ghbdtn", axBehavior: .none)
+        app.selection = app.text.startIndex..<app.text.endIndex
+        _ = run(app)
+        #expect(app.text == "привет")
+        #expect(app.pasteCount == 1)
+    }
+
+    // MARK: Slow apps (Telegram under load)
 
     /// Telegram busy for 0.4 s: the write lands late. Giving up early and pasting inserted the text twice.
     @Test func lateAXWriteIsWaitedForNotPastedOver() {
@@ -136,8 +165,10 @@ struct TextReplacementTests {
     @Test func axWriteResultFromAXError() {
         #expect(AXWriteResult(.success) == .done)
         #expect(AXWriteResult(.cannotComplete) == .uncertain)
-        #expect(AXWriteResult(.attributeUnsupported) == .failed)
-        #expect(AXWriteResult(.invalidUIElement) == .failed)
+        #expect(AXWriteResult(.failure) == .reportedFailure, "Telegram returns this while applying the write")
+        #expect(AXWriteResult(.attributeUnsupported) == .notDelivered)
+        #expect(AXWriteResult(.invalidUIElement) == .notDelivered)
+        #expect(AXWriteResult(.apiDisabled) == .notDelivered)
     }
 
     // MARK: Clipboard path

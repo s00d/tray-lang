@@ -30,8 +30,11 @@ protocol SelectionDriver: AnyObject {
 enum AXWriteResult: Equatable {
     /// The app accepted the write.
     case done
-    /// The write was not delivered (not settable, no element…): safe to use another way.
-    case failed
+    /// The write certainly did not happen (attribute unsupported, element gone, access off): use another way.
+    case notDelivered
+    /// The app answered with a generic error. Telegram does this while applying the write, so the field
+    /// has to be checked; the error code alone says nothing.
+    case reportedFailure
     /// Our call timed out; a busy app may still perform it. Never insert the text a second way.
     case uncertain
 
@@ -39,7 +42,8 @@ enum AXWriteResult: Equatable {
         switch error {
         case .success: self = .done
         case .cannotComplete: self = .uncertain
-        default: self = .failed
+        case .failure: self = .reportedFailure
+        default: self = .notDelivered
         }
     }
 }
@@ -179,18 +183,16 @@ final class TextProcessingManager {
             return false
         }
         let valueBefore = driver.accessibilityFocusedValue()
-        switch driver.accessibilityReplaceSelection(with: converted) {
-        case .failed:
+        let result = driver.accessibilityReplaceSelection(with: converted)
+        if result == .notDelivered {
             debugLog("⚠️ AX replace not delivered, using paste")
             return false
-        case .uncertain:
-            debugLog("⚠️ AX replace timed out; assuming the app applies it, no paste")
-            return true
-        case .done:
-            break
         }
 
-        let deadline = Date().addingTimeInterval(replaceVerificationTimeout)
+        // Whatever the call returned, the field decides: Telegram replaces the text and still returns an error.
+        // A generic error that changed nothing is a real refusal, so it gets only a short look.
+        let timeout = result == .reportedFailure ? min(replaceVerificationTimeout, 0.15) : replaceVerificationTimeout
+        let deadline = Date().addingTimeInterval(timeout)
         repeat {
             let outcome = ReplaceVerification.outcome(
                 original: original,
@@ -205,6 +207,10 @@ final class TextProcessingManager {
             driver.wait(0.02)
         } while Date() < deadline
 
+        if result == .uncertain {
+            debugLog("⚠️ AX replace timed out and isn't visible yet; assuming the app applies it, no paste")
+            return true
+        }
         debugLog("⚠️ AX write accepted but never applied; this app gets the clipboard path from now on")
         if let bundleID {
             appsIgnoringAXWrites.insert(bundleID)

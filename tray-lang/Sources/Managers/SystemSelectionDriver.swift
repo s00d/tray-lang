@@ -35,10 +35,10 @@ final class SystemSelectionDriver: SelectionDriver {
     }
 
     func accessibilityReplaceSelection(with text: String) -> AXWriteResult {
-        guard let focused = AX.focusedElement() else { return .failed }
+        guard let focused = AX.focusedElement() else { return .notDelivered }
         var settable: DarwinBoolean = false
         guard AXUIElementIsAttributeSettable(focused, kAXSelectedTextAttribute as CFString, &settable) == .success,
-              settable.boolValue else { return .failed }
+              settable.boolValue else { return .notDelivered }
         // A busy app answers late; give the write more time than a read, and treat a timeout as "may apply".
         AXUIElementSetMessagingTimeout(focused, AX.actionTimeout)
         return AXWriteResult(AXUIElementSetAttributeValue(focused, kAXSelectedTextAttribute as CFString, text as CFString))
