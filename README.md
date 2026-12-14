@@ -7,7 +7,7 @@
   <a href="https://github.com/s00d/tray-lang/releases"><img src="https://img.shields.io/github/downloads/s00d/tray-lang/total?style=flat-square" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/macOS-15%2B-blue?style=flat-square" alt="macOS 15+">
   <img src="https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-lightgrey?style=flat-square" alt="Universal">
-  <a href="https://www.donationalerts.com/r/s00d88"><img src="https://img.shields.io/badge/donate-DonationAlerts-ff4081?style=flat-square" alt="Donate"></a>
+  <a href="https://dalink.to/s00d88"><img src="https://img.shields.io/badge/donate-DALink-ff4081?style=flat-square" alt="Donate"></a>
 </p>
 
 <p align="center">
